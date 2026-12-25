@@ -1,5 +1,6 @@
 "use server"
 
+import { headers } from "next/headers"
 import bcrypt from "bcryptjs"
 import speakeasy from "speakeasy"
 import qrcode from "qrcode"
@@ -9,6 +10,7 @@ import { encrypt, decrypt } from "@/lib/crypto"
 import { erKrav2faAktivt } from "@/lib/to-faktor-krav"
 import { antallUbrukte, lagNyeKoder, slettKoder } from "@/lib/gjenoppretting"
 import { slettAllePasskeys } from "@/lib/passkey"
+import { klientIp, kodeGrenser, passordGrenser, SPERRET_TEKST, startForsok } from "@/lib/innloggingssperre"
 
 export async function generer2FAHemmelighet(): Promise<
   { qrUrl: string; manuellKode: string } | { feil: string }
@@ -87,6 +89,8 @@ export async function lagNyeGjenopprettingskoder(
   if (!bruker?.twoFactorEnabled || !bruker.twoFactorSecret) {
     return { feil: "To-faktor er ikke aktivert" }
   }
+  const lyktes = startForsok(kodeGrenser(bruker.id))
+  if (!lyktes) return { feil: SPERRET_TEKST }
   const ok = speakeasy.totp.verify({
     secret: decrypt(bruker.twoFactorSecret),
     encoding: "base32",
@@ -94,6 +98,7 @@ export async function lagNyeGjenopprettingskoder(
     window: 1,
   })
   if (!ok) return { feil: "Ugyldig kode fra appen — prøv igjen" }
+  lyktes()
 
   return { koder: await lagNyeKoder(bruker.id) }
 }
@@ -109,8 +114,11 @@ export async function deaktiver2FA(
   })
   if (!bruker?.passwordHash) return { feil: "Bruker ikke funnet" }
 
+  const lyktes = startForsok(passordGrenser(bruker.id, klientIp(await headers())))
+  if (!lyktes) return { feil: SPERRET_TEKST }
   const passordOk = await bcrypt.compare(passord, bruker.passwordHash)
   if (!passordOk) return { feil: "Feil passord" }
+  lyktes()
 
   if (await erKrav2faAktivt()) {
     return { feil: "To-faktor er obligatorisk og kan ikke slås av." }

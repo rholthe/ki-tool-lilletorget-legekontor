@@ -7,6 +7,7 @@ import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/db"
 import { decrypt } from "@/lib/crypto"
 import { hentPasskeys, lagInnloggingsvalg, lagRegistreringsvalg, lagrePasskey, type PasskeyInfo } from "@/lib/passkey"
+import { klientIp, kodeGrenser, SPERRET_TEKST, startForsok } from "@/lib/innloggingssperre"
 import { varsleNyPasskey } from "@/lib/to-faktor-varsel"
 
 /** Utfordringer fra innloggingssiden, per IP siste time. I minnet: én serverprosess. */
@@ -27,9 +28,7 @@ function forMange(ip: string): boolean {
 export async function startPasskeyInnlogging(): Promise<
   { utfordringId: string; valg: PublicKeyCredentialRequestOptionsJSON } | { feil: string }
 > {
-  const h = await headers()
-  const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "ukjent"
-  if (forMange(ip)) return { feil: "For mange forsøk. Vent litt og prøv igjen." }
+  if (forMange(klientIp(await headers()))) return { feil: "For mange forsøk. Vent litt og prøv igjen." }
   return lagInnloggingsvalg()
 }
 
@@ -48,6 +47,8 @@ export async function startPasskeyRegistrering(
   if (!bruker?.twoFactorEnabled || !bruker.twoFactorSecret) {
     return { feil: "Aktiver to-faktor før du legger til en passkey." }
   }
+  const lyktes = startForsok(kodeGrenser(bruker.id))
+  if (!lyktes) return { feil: SPERRET_TEKST }
   const ok = speakeasy.totp.verify({
     secret: decrypt(bruker.twoFactorSecret),
     encoding: "base32",
@@ -55,6 +56,7 @@ export async function startPasskeyRegistrering(
     window: 1,
   })
   if (!ok) return { feil: "Ugyldig kode fra appen — prøv igjen" }
+  lyktes()
 
   return lagRegistreringsvalg(bruker)
 }

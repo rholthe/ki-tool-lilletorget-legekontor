@@ -99,6 +99,7 @@ export function InnstillingerKlient({ bruker, ubrukteKoder, passkeys, aktivModel
                     <p className="text-xs text-green-700">
                       Signert{" "}
                       {new Date(bruker.dpaSignedAt).toLocaleDateString("nb-NO", {
+                        timeZone: "Europe/Oslo",
                         day: "2-digit",
                         month: "long",
                         year: "numeric",

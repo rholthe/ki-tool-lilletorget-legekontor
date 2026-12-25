@@ -10,10 +10,16 @@ import { fornyOktToken } from "@/lib/okt"
 import { antallUbrukte, brukKode, erGjenopprettingskode } from "@/lib/gjenoppretting"
 import { varsleBruktGjenopprettingskode } from "@/lib/to-faktor-varsel"
 import { verifiserInnlogging } from "@/lib/passkey"
+import { klientIp, kodeGrenser, passordGrenser, startForsok } from "@/lib/innloggingssperre"
 
 // Eget feilsignal for 2FA-krav — fanges av login-siden
 export class TwoFactorRequired extends CredentialsSignin {
   code = "TwoFactorRequired"
+}
+
+// For mange mislykkede forsøk (src/lib/innloggingssperre.ts)
+export class ForMangeForsok extends CredentialsSignin {
+  code = "ForMangeForsok"
 }
 
 const passkeySchema = z.object({
@@ -40,22 +46,29 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         password: {},
         totp: {},
       },
-      async authorize(credentials) {
+      async authorize(credentials, request) {
         const parsed = loginSchema.safeParse(credentials)
         if (!parsed.success) return null
 
         const { email, password, totp } = parsed.data
 
         const user = await prisma.user.findUnique({ where: { email } })
+        const passordLyktes = startForsok(
+          passordGrenser(user?.id ?? email.toLowerCase(), klientIp(request.headers))
+        )
+        if (!passordLyktes) throw new ForMangeForsok()
         if (!user?.passwordHash) return null
 
         const passwordOk = await bcrypt.compare(password, user.passwordHash)
         if (!passwordOk) return null
+        passordLyktes()
 
         // 2FA-sjekk: koden fra appen, eller en gjenopprettingskode (engangs)
         if (user.twoFactorEnabled) {
           if (!totp) throw new TwoFactorRequired()
           if (!user.twoFactorSecret) return null
+          const kodeLyktes = startForsok(kodeGrenser(user.id))
+          if (!kodeLyktes) throw new ForMangeForsok()
           const kode = totp.trim()
           const totpOk =
             /^\d{6}$/.test(kode) &&
@@ -70,6 +83,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             // Varsle brukeren, uten å holde igjen innloggingen
             void antallUbrukte(user.id).then((igjen) => varsleBruktGjenopprettingskode(user, igjen))
           }
+          kodeLyktes()
         }
 
         return { id: user.id, email: user.email, name: user.name }

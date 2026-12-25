@@ -1,5 +1,5 @@
 import "server-only"
-import nodemailer from "nodemailer"
+import nodemailer, { type Transporter } from "nodemailer"
 import { headers } from "next/headers"
 
 /**
@@ -14,9 +14,9 @@ import { headers } from "next/headers"
  *   ACCESS_REQUEST_TO=ragnar@lilletorget.org             (valgfri; faller tilbake til SMTP_USER)
  */
 
-let transporter: nodemailer.Transporter | null = null
+let transporter: Transporter | null = null
 
-function hentTransporter(): nodemailer.Transporter {
+function hentTransporter(): Transporter {
   if (transporter) return transporter
 
   const host = process.env.SMTP_HOST ?? "smtp.gmail.com"

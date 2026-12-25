@@ -183,7 +183,7 @@ Produksjon kjører **Docker-basert** på en VPS med IP **159.195.146.240**, dome
 side på samme VPS, hver i egne containere.
 
 - **App:** Docker-container `legeassist` (bygget fra rot-`Dockerfile`: multi-stage
-  node:20-slim → `prisma generate` + `next build` → `npm run start`). Containeren lytter på port
+  node:24-slim → `prisma generate` + `next build` → `npm run start`). Containeren lytter på port
   **3001** internt, men porten er **ikke publisert til host** — nås kun via Docker-nettverket.
 - **Reverse proxy:** **Caddy** (container `reverse-proxy-caddy`, config i `~/reverse-proxy/Caddyfile`
   på serveren, automatisk HTTPS). `legeassist` er koblet til Caddy via det eksterne Docker-nettverket

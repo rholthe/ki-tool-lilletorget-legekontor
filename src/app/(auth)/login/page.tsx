@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/card"
 import { sjekkInnlogging } from "@/actions/auth"
 import { startPasskeyInnlogging } from "@/actions/passkey"
+import { SPERRET_TEKST } from "@/lib/innloggingssperre"
 
 const LAAST = "Konsultasjonene dine er låst og kommer tilbake når du logger inn."
 const UTLOGGING_TEKST: Record<string, string> = {
@@ -160,9 +161,11 @@ export default function LoginPage() {
 
       if (result?.error) {
         setFeil(
-          brukerGjenoppretting
-            ? "Ugyldig eller allerede brukt gjenopprettingskode. Prøv en annen."
-            : "Ugyldig engangskode. Prøv igjen."
+          result.code === "ForMangeForsok"
+            ? SPERRET_TEKST
+            : brukerGjenoppretting
+              ? "Ugyldig eller allerede brukt gjenopprettingskode. Prøv en annen."
+              : "Ugyldig engangskode. Prøv igjen."
         )
         setTotp("")
         return

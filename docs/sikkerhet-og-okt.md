@@ -30,6 +30,10 @@ Detaljer flyttet fra `CLAUDE.md`. Gjelder innlogging, `src/lib/okt.ts`, `datakry
     - Testet ende til ende med Chromes virtuelle autentikator (CDP `WebAuthn.addVirtualAuthenticator`, playwright-core)
     - Deployet 15.10.2026. Ikke testet med ekte Bitwarden/YubiKey eller autoutfylling i e-postfeltet (headless
       Chrome støtter det ikke) — prøv det i prod
+  - **Sperre mot gjetting** (`src/lib/innloggingssperre.ts`, i minnet, 15 min vindu): 10 feil passord per konto og
+    IP, 50 per IP, og 10 feil engangs-/gjenopprettingskoder per konto uansett IP. Passord låses med vilje ikke per
+    konto alene, ellers kunne hvem som helst låse en lege ute. Gjelder `sjekkInnlogging`, `authorize` og
+    kodesjekkene i Innstillinger. Passkey virker selv om passordet er sperret. Omstart nullstiller tellerne
   - 2FA-påminnelse: diskret kort nederst til høyre for brukere uten 2FA, maks ~1 gang/mnd
     (`to-faktor-paaminnelse.tsx`, husker i localStorage `legeassist:2fa-paaminnelse-sist`)
 - Øktsikkerhet og kryptering i nettleseren (regler i `src/lib/okt.ts`)

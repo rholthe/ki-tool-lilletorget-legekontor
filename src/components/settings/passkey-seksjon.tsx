@@ -23,7 +23,7 @@ interface PasskeySeksjonProps {
 }
 
 function dato(iso: string): string {
-  return new Date(iso).toLocaleDateString("nb-NO", { day: "numeric", month: "short", year: "numeric" })
+  return new Date(iso).toLocaleDateString("nb-NO", { timeZone: "Europe/Oslo", day: "numeric", month: "short", year: "numeric" })
 }
 
 /**
