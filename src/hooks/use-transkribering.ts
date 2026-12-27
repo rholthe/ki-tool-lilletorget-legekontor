@@ -3,6 +3,7 @@
 import { useState, useRef, useCallback, useEffect } from "react"
 import type { Recording } from "@soniox/client"
 import type { KonsultasjonsType } from "@/types/konsultasjon"
+import { useHoldSkjermVaken } from "@/hooks/use-hold-skjerm-vaken"
 import { registrerAktivitet } from "@/lib/aktivitet"
 import { lagSonioxMaaler, type SonioxMaaler } from "@/lib/soniox-maaler"
 import { erSpesialtoken, startSonioxOpptak, stoppOpptak } from "@/lib/soniox-opptak"
@@ -50,6 +51,8 @@ export function useTranskribering(
   const [transkript, setTranskript] = useState("")
   const [partial, setPartial] = useState("")
   const [feil, setFeil] = useState<string | null>(null)
+
+  useHoldSkjermVaken(status === "opptar")
 
   const klientRef = useRef<Recording | null>(null)
   const maalerRef = useRef<SonioxMaaler | null>(null)

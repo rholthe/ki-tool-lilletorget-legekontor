@@ -16,6 +16,9 @@ Detaljer flyttet fra `CLAUDE.md`: opptak og notat, chat, vedlegg og OCR, promptb
   - Video (konsultasjon og Møte): den delte fanen beholdes over pause, så Fortsett bruker samme fanelyd
     uten ny dialog. Er delingen stoppet («Stopp deling»), spørres det på nytt. Fortsett fra lagret
     pause og «Fortsett opptak» etter stopp spør alltid på nytt (kan være et annet møte). Stopp slipper fanen
+- Skjermen holdes våken under opptak og diktering i tekstfelt (`src/hooks/use-hold-skjerm-vaken.ts`, Screen Wake
+  Lock). Slippes ved pause/stopp. Nettleseren slipper den når fanen skjules, og den hentes igjen når fanen vises.
+  Hindrer ikke hvilemodus når lokket lukkes
 - Autolagring av transkript hvert 10 sek under opptak + lagring ved pause
 - Alle "fortsett"-knapper pre-laster eksisterende transkript (ingen appendModus)
 - Notatgenerering via Claude (SSE-streaming), auto-start etter stopp. Konsultasjonsnotatene har

@@ -151,6 +151,7 @@ legeassist/
 │       ├── use-konsultasjon.tsx   # KonsultasjonContext + oppdater()
 │       ├── use-transkribering.ts  # Soniox WebSocket-klient
 │       ├── use-diktering.ts       # Enkel Soniox-diktering for tekstfelt (final + partial, ingen AI)
+│       ├── use-hold-skjerm-vaken.ts # Skjermen holdes våken under opptak (Wake Lock)
 │       ├── use-hurtigtaster.ts    # Alt-baserte globale hurtigtaster
 │       └── use-mikrofon.ts        # Mikrofontillatelse og enhetsliste
 └── public/
