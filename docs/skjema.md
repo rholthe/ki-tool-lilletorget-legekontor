@@ -21,8 +21,9 @@ Detaljer flyttet fra `CLAUDE.md`. Gjelder `src/lib/skjema/`, `skjema-view.tsx`, 
     fødselsdato, fødselsnummer og adresse fra journalhodet (`button.journalheader` + `.box-contextitem[title]`).
     Én → fylles inn, flere → legen velger, ingen/ingen utvidelse → skrives inn. Fødselsnummer kontrolleres med
     modulus 11 (`src/lib/skjema/fnr.ts`)
-  - **AI-utfylling:** `byggSkjemaForesporsel` (`src/lib/skjema/ai.ts`) tvinger svaret gjennom verktøykallet
+  - **AI-utfylling:** `byggSkjemaForesporsel` (`src/lib/skjema/ai.ts`) ber om svaret som verktøykallet
     `fyll_skjema` med én egenskap per AI-felt (`hentStrukturertSvar` i `bedrock-nettleser.ts`, ikke strømmet).
+    Claude 4 tvinges til kallet, Claude 5 godtar bare `auto` og får ett nytt forsøk hvis det uteblir.
     Systemprompt = staging `skjema` (felles) + skjemaets instruks. Felt uten grunnlag i konteksten skal stå tomme.
     Felt legen har skrevet i selv, overskrives ikke ved ny utfylling; AI-forslag er merket til legen endrer dem
   - **Send til skjema i Pridok** (utvidelse ≥ 1.2, `stotterSkjema`): feltene kjennes igjen på teksten sin

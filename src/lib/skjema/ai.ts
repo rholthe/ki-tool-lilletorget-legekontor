@@ -12,8 +12,8 @@ import {
 } from "@/lib/skjema/typer"
 
 /**
- * Skjemautfylling med Claude, bygget i nettleseren. Svaret tvinges gjennom et
- * verktøykall der hvert AI-felt er en egenskap, så det alltid er gyldig JSON per felt.
+ * Skjemautfylling med Claude, bygget i nettleseren. Svaret leveres som et
+ * verktøykall der hvert AI-felt er en egenskap; `tolkSkjemaSvar` validerer feltene.
  * Personalia (navn, fødselsnummer, adresse) er ikke med i forespørselen — de feltene
  * fylles av koden.
  */
@@ -73,7 +73,7 @@ export function byggSkjemaForesporsel(inn: SkjemaInn, overrides: StagingOverride
   return {
     system: byggSkjemaStaging(inn.skjema.prompt, overrides),
     messages: [{ role: "user", content: innhold }],
-    maxTokens: 8000,
+    maxTokens: 16000, // tenking teller med
     verktoy: {
       name: VERKTOY_NAVN,
       description:
@@ -137,7 +137,7 @@ export function byggOppsettForesporsel(inn: OppsettInn): AiForesporsel {
   return {
     system: SKJEMAOPPSETT_STAGING,
     messages: [{ role: "user", content: deler.join("\n\n") }],
-    maxTokens: 16000,
+    maxTokens: 32000,
     verktoy: {
       name: "foresla_oppsett",
       description: "Leverer forslag til instruks for skjemaet og oppsett for hvert felt.",

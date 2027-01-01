@@ -241,6 +241,13 @@ Prosjektet bruker Prisma 7 med den Rust-frie query-compileren og **mariadb-drive
 - `@anthropic-ai/bedrock-sdk` brukes ikke i nettleseren: strømdekodingen er Node-spesifikk
   (`eventstream-serde-node`). Den brukes fortsatt på serveren av `/api/admin/test-bedrock`
 - `strommFraClaude()` (notat, chat, AI-hjelp, promptbygger) og `sendTilClaude()` (ikke-strømmende, ingen brukere etter at verktøyforslag ble fjernet)
+- **Modellforskjeller** ligger i `src/lib/modell-oppsett.ts`: Claude 5 avviser tvunget verktøybruk og tenker som
+  standard. Sonnet 5.5 kjører notat/chat uten tenking (`between_tools`) og skjema med lav tenking. Claude 4 får
+  uendret forespørsel. Sonnet 5.6 har ingen `eu.`-profil på Bedrock (sjekket 02.01.2027) og kan ikke brukes
+- **Sonnet 5.5 er ikke åpnet for AWS-kontoen** (403 «not available for this account», 02.01.2027). Prod blir på
+  Sonnet 4.6. Ikke legg 5.5 i `BEDROCK_MODELS` på serveren før AWS har gitt tilgang og målingen er kjørt
+- Kuttede svar merkes som ufullstendige i selve teksten; avslag og tomme svar blir feilmeldinger
+- Måling av svartid og kvalitet mellom modeller: `node scripts/modell-maaling.mjs` (viser plan; `--kjor` koster penger)
 - Konsekvens: systempromptene (staging-overrides) sendes til innloggede brukere og kan ses i
   utviklerverktøy. Ikke legg hemmeligheter i staging-tekster
 - `/api/claude`, `/api/chat` og `/api/verktoyforslag` er fjernet (2026-10-09)

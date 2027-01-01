@@ -46,3 +46,6 @@ next-env.d.ts
 # Signerte Firefox-pakker (web-ext sign)
 nettleserutvidelse/pridok/web-ext-artifacts/
 nettleserutvidelse/pridok/.amo-upload-uuid
+
+# Resultater fra scripts/modell-maaling.mjs
+/maalinger/

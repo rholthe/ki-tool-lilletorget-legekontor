@@ -4,7 +4,7 @@ import { hentSystemSetting, settSystemSetting } from "@/lib/admin"
 /**
  * Priser for bruksstatistikken (USD). Lagres som JSON i SystemSetting
  * `bruk_priser` og redigeres på /admin/bruk. Standardverdiene er listepris for
- * Claude Sonnet 4.6 med 10 % tillegg for EU-profil (eu.-prefiks) og Soniox
+ * Claude Sonnet 4.6 og 5.5 med 10 % tillegg for EU-profil (eu.-prefiks) og Soniox
  * sanntid — kontroller mot fakturaene og juster ved behov.
  */
 export interface ModellPris {
@@ -28,6 +28,7 @@ export interface Priser {
 export const STANDARD_PRISER: Priser = {
   bedrock: {
     "eu.anthropic.claude-sonnet-4-6": { inn: 3.3, ut: 16.5, cacheLes: 0.33, cacheSkriv: 4.125 },
+    "eu.anthropic.claude-sonnet-5-5": { inn: 2.2, ut: 11, cacheLes: 0.11, cacheSkriv: 2.75 },
   },
   bedrockStandard: { inn: 3.3, ut: 16.5, cacheLes: 0.33, cacheSkriv: 4.125 },
   sonioxPerTime: 0.12,

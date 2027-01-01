@@ -7,6 +7,7 @@ import {
   standardModell,
   standardRegion,
 } from "@/lib/admin"
+import { modellInnstillinger } from "@/lib/modell-oppsett"
 
 export async function POST() {
   const session = await auth()
@@ -33,12 +34,13 @@ export async function POST() {
 
     const response = await client.messages.create({
       model,
-      max_tokens: 64,
+      max_tokens: 2048, // tenking teller med på Claude 5
       messages: [{ role: "user", content: "Si bare 'OK' på norsk." }],
+      // Samme oppsett som notatene bruker. SDK-typene kjenner ikke `between_tools`
+      ...(modellInnstillinger(model, false) as object),
     })
 
-    const tekst =
-      response.content[0]?.type === "text" ? response.content[0].text : ""
+    const tekst = response.content.map((b) => (b.type === "text" ? b.text : "")).join("")
 
     return NextResponse.json({ ok: true, model, region, svar: tekst })
   } catch (e) {

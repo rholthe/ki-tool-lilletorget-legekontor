@@ -2,6 +2,7 @@ import type { ContentBlockParam, MessageParam } from "@anthropic-ai/sdk/resource
 import type { KonsultasjonsType, KonsultasjonsForm, Vedlegg } from "@/types/konsultasjon"
 import type { VerktoyResultat } from "@/lib/verktoy/typer"
 import { formaterTilNotat } from "@/lib/verktoy/beregn"
+import type { ModellInnstillinger } from "@/lib/modell-oppsett"
 import { PROMPTBYGGER_STAGING } from "@/lib/staging"
 import {
   byggStaging,
@@ -26,8 +27,10 @@ export interface AiForesporsel {
   system: string
   messages: MessageParam[]
   maxTokens: number
-  /** Tvinger svaret til å være et kall på dette verktøyet (strukturert svar). */
+  /** Svaret skal være et kall på dette verktøyet (strukturert svar). */
   verktoy?: AiVerktoy
+  /** Overstyrer modellens standardoppsett. Brukes bare av `scripts/modell-maaling.mjs`. */
+  innstillinger?: ModellInnstillinger
 }
 
 type VedleggInn = Pick<Vedlegg, "mimeType" | "base64" | "oppgave" | "spirometriType" | "egendefinertPrompt">

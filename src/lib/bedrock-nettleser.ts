@@ -15,6 +15,7 @@ import { EventStreamCodec } from "@smithy/eventstream-codec"
 import { fromUtf8, toUtf8 } from "@smithy/util-utf8"
 import type { AiForesporsel } from "@/lib/ai-foresporsler"
 import type { StagingOverrides } from "@/lib/staging-bygg"
+import { godtarTvungetVerktoy, modellInnstillinger } from "@/lib/modell-oppsett"
 
 export interface AiOppsett {
   modell: string
@@ -88,15 +89,33 @@ async function signertForesporsel(o: AiOppsett, handling: "invoke" | "invoke-wit
   return { url: `https://${hostname}${path}`, headers }
 }
 
-function bedrockBody(f: AiForesporsel): string {
+function bedrockBody(f: AiForesporsel, modell: string): string {
+  const tvunget = godtarTvungetVerktoy(modell)
   return JSON.stringify({
     anthropic_version: "bedrock-2023-05-31",
     max_tokens: f.maxTokens,
-    system: f.system,
+    // Claude 5 kan ikke tvinges til verktøykall, så der må instruksen be om det
+    system:
+      f.verktoy && !tvunget
+        ? `${f.system}\n\nSvar alltid med ett kall på verktøyet ${f.verktoy.name}, også når du har grunnlag for få eller ingen av feltene. Ikke skriv svaret som vanlig tekst.`
+        : f.system,
     messages: f.messages,
-    ...(f.verktoy ? { tools: [f.verktoy], tool_choice: { type: "tool", name: f.verktoy.name } } : {}),
+    ...(f.innstillinger ?? modellInnstillinger(modell, Boolean(f.verktoy))),
+    ...(f.verktoy
+      ? {
+          tools: [f.verktoy],
+          tool_choice: tvunget
+            ? { type: "tool", name: f.verktoy.name }
+            : { type: "auto", disable_parallel_tool_use: true },
+        }
+      : {}),
   })
 }
+
+const AVSLAATT = "AI-modellen avslo forespørselen. Prøv å formulere den annerledes, eller generer på nytt."
+
+/** Settes inn i teksten, ikke bare som feilmelding, så et halvt notat aldri ser ferdig ut. */
+const UFULLSTENDIG = "\n\n[NB! AI-svaret ble avbrutt før det var ferdig, og teksten er ufullstendig. Generer på nytt.]"
 
 async function feilFraSvar(res: Response): Promise<Error> {
   const data = await res.json().catch(() => ({}))
@@ -126,7 +145,7 @@ function tomtForbruk(): AiForbruk {
 /** Ett kall uten strømming (verktøyforslag). Returnerer hele svarteksten. */
 export async function sendTilClaude(f: AiForesporsel, funksjon: AiFunksjon, signal?: AbortSignal): Promise<string> {
   const o = await hentAiOppsett()
-  const body = bedrockBody(f)
+  const body = bedrockBody(f, o.modell)
   const { url, headers } = await signertForesporsel(o, "invoke", body)
   const res = await fetch(url, { method: "POST", headers, body, signal })
   if (!res.ok) throw await feilFraSvar(res)
@@ -142,8 +161,10 @@ export async function sendTilClaude(f: AiForesporsel, funksjon: AiFunksjon, sign
 }
 
 /**
- * Ett kall med tvunget verktøybruk (`f.verktoy`): svaret er verktøyets argumenter,
- * altså gyldig JSON etter skjemaet. Brukes til skjemautfylling.
+ * Ett kall der svaret er argumentene til verktøyet `f.verktoy`. Brukes til
+ * skjemautfylling. Claude 4 tvinges til verktøykallet; Claude 5 kan bare bes om
+ * det, så der prøves det én gang til hvis modellen svarer med tekst i stedet.
+ * Kallerne (`tolk…Svar`) validerer feltene.
  */
 export async function hentStrukturertSvar(
   f: AiForesporsel,
@@ -152,29 +173,37 @@ export async function hentStrukturertSvar(
 ): Promise<Record<string, unknown>> {
   if (!f.verktoy) throw new Error("Forespørselen mangler verktøy")
   const o = await hentAiOppsett()
-  const body = bedrockBody(f)
-  const { url, headers } = await signertForesporsel(o, "invoke", body)
-  const res = await fetch(url, { method: "POST", headers, body, signal })
-  if (!res.ok) throw await feilFraSvar(res)
-  const data = await res.json()
-  const u = data.usage ?? {}
-  rapporterForbruk(funksjon, o.modell, {
-    inputTokens: u.input_tokens ?? 0,
-    outputTokens: u.output_tokens ?? 0,
-    cacheLesTokens: u.cache_read_input_tokens ?? 0,
-    cacheSkrivTokens: u.cache_creation_input_tokens ?? 0,
-  })
-  if (data.stop_reason === "max_tokens") throw new Error("Svaret fra AI ble for langt og ble avbrutt. Prøv igjen.")
-  const blokk = (data.content ?? []).find((b: { type: string }) => b.type === "tool_use")
-  if (!blokk || typeof blokk.input !== "object" || blokk.input === null) {
-    throw new Error("AI-tjenesten svarte ikke med et utfylt skjema. Prøv igjen.")
+  const body = bedrockBody(f, o.modell)
+  const forsok = godtarTvungetVerktoy(o.modell) ? 1 : 2
+  for (let i = 0; i < forsok; i++) {
+    const { url, headers } = await signertForesporsel(o, "invoke", body)
+    const res = await fetch(url, { method: "POST", headers, body, signal })
+    if (!res.ok) throw await feilFraSvar(res)
+    const data = await res.json()
+    const u = data.usage ?? {}
+    rapporterForbruk(funksjon, o.modell, {
+      inputTokens: u.input_tokens ?? 0,
+      outputTokens: u.output_tokens ?? 0,
+      cacheLesTokens: u.cache_read_input_tokens ?? 0,
+      cacheSkrivTokens: u.cache_creation_input_tokens ?? 0,
+    })
+    if (data.stop_reason === "max_tokens") throw new Error("Svaret fra AI ble for langt og ble avbrutt. Prøv igjen.")
+    if (data.stop_reason === "refusal") throw new Error(AVSLAATT)
+    const blokk = (data.content ?? []).find(
+      (b: { type: string; name?: string }) => b.type === "tool_use" && b.name === f.verktoy?.name
+    )
+    if (blokk && typeof blokk.input === "object" && blokk.input !== null) {
+      return blokk.input as Record<string, unknown>
+    }
   }
-  return blokk.input as Record<string, unknown>
+  throw new Error("AI-tjenesten svarte ikke med et utfylt skjema. Prøv igjen.")
 }
 
 /**
  * Strømmer svaret. `onDelta` får hvert tekstfragment; returnerer hele teksten.
  * Forbruk leses fra Bedrocks egne invocation-metrics i siste hendelse.
+ * Blir svaret kuttet (maks lengde eller brutt forbindelse), merkes teksten som
+ * ufullstendig. Avslag og tomme svar kastes som feil.
  */
 export async function strommFraClaude(
   f: AiForesporsel,
@@ -183,7 +212,7 @@ export async function strommFraClaude(
   signal?: AbortSignal
 ): Promise<string> {
   const o = await hentAiOppsett()
-  const body = bedrockBody(f)
+  const body = bedrockBody(f, o.modell)
   const { url, headers } = await signertForesporsel(o, "invoke-with-response-stream", body)
   const res = await fetch(url, { method: "POST", headers, body, signal })
   if (!res.ok) throw await feilFraSvar(res)
@@ -194,6 +223,8 @@ export async function strommFraClaude(
   const forbruk = tomtForbruk()
   let buffer = new Uint8Array(0)
   let tekst = ""
+  let stoppGrunn: string | null = null
+  let ferdig = false
 
   const behandle = (hendelse: Record<string, unknown>) => {
     switch (hendelse.type) {
@@ -213,11 +244,13 @@ export async function strommFraClaude(
         break
       }
       case "message_delta": {
+        stoppGrunn = (hendelse.delta as { stop_reason?: string | null })?.stop_reason ?? stoppGrunn
         const u = (hendelse.usage as Record<string, number>) ?? {}
         if (u.output_tokens) forbruk.outputTokens = u.output_tokens
         break
       }
       case "message_stop": {
+        ferdig = true
         const m = hendelse["amazon-bedrock-invocationMetrics"] as Record<string, number> | undefined
         if (m) {
           forbruk.inputTokens = m.inputTokenCount ?? forbruk.inputTokens
@@ -255,5 +288,13 @@ export async function strommFraClaude(
   }
 
   rapporterForbruk(funksjon, o.modell, forbruk)
+
+  if (stoppGrunn === "refusal") throw new Error(AVSLAATT)
+  if (!tekst.trim()) throw new Error("AI-tjenesten ga et tomt svar. Prøv igjen.")
+  // Er stikkordlinjen påbegynt, er selve notatet komplett
+  if ((!ferdig || stoppGrunn === "max_tokens") && !tekst.includes("\nSTIKKORD:")) {
+    tekst += UFULLSTENDIG
+    onDelta(UFULLSTENDIG)
+  }
   return tekst
 }
