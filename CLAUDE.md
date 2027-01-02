@@ -24,7 +24,7 @@ VPS (legeassist-server) — aldri pasientinnhold
 
 Nettleser (klinikkens datamaskin)
   ├──→ Soniox EU-endepunkt (direkte): lyd → sanntidstranskript
-  └──→ AWS Bedrock eu-central-1 (direkte, SigV4 med STS-nøkler):
+  └──→ AWS Bedrock i EU, nå eu-west-1 (direkte, SigV4 med STS-nøkler):
           systemprompt + transkript/kontekst/vedlegg → strømmet svar
 ```
 
@@ -58,7 +58,9 @@ Nettleser (klinikkens datamaskin)
   - `/api/ai/oppsett` lager kortlivede nøkler per bruker (`la-<userId>`, 1 t) med sesjonspolicy som bare
     tillater `InvokeModel(WithResponseStream)` på `eu.anthropic.*`/`anthropic.*` i `eu-*`. CloudTrail viser
     hvem som kalte. Verifisert 2026-10-09: EU virker, us-east-1 avvises
-  - Region: eu-central-1 (Frankfurt) med `eu.`-prefiks modeller
+  - Region: prod kaller **eu-west-1 (Irland)**, satt i `SystemSetting` (`bedrock_region`) siden 19.10.2026.
+    `AWS_REGION=eu-central-1` (Frankfurt) i `.env` er bare reserve. Modellene har `eu.`-prefiks, så AWS kan
+    behandle kallet i flere EU-regioner (også Stockholm, Milano, Spania og Paris)
 
 ## Funksjonalitet
 
@@ -118,7 +120,7 @@ Mappeoversikt: `docs/mappestruktur.md`.
 - Pasientdata behandles i nettleseren og hos Soniox/AWS Bedrock
 - VPS håndterer autentisering og deler ut kortlivede nøkler; pasientinnhold er aldri innom serveren
 - Soniox: EU-databehandling, DPA tilgjengelig
-- AWS Bedrock (eu-central-1 Frankfurt, `eu.`-profil som kan rute til andre EU-regioner): EU-databehandling for Claude-modeller; «Model invocation logging» er av (bekreftet 09.10.2026)
+- AWS Bedrock (kalles i eu-west-1 Irland, `eu.`-profil som kan rute til andre EU-regioner): EU-databehandling for Claude-modeller; «Model invocation logging» er av i eu-west-1 og eu-central-1 (bekreftet 02.01.2027). Innstillingen gjelder per region, så sjekk den ved bytte av region
   - IAM-nøklene til `legeassist` ligger kun på serveren; nettleseren får 1-times STS-nøkler
   - Pasienttranskript sendes fra nettleseren direkte til Bedrock (STS-nøkler, kun EU)
 - Ingen lydopptak lagres — streames direkte gjennom Soniox
@@ -152,7 +154,7 @@ SONIOX_WS_URL=wss://stt-rt.soniox.com/transcribe-websocket
 BEDROCK_API_KEY=AKIA...           # AWS Access Key ID
 BEDROCK_SECRET_KEY=...            # AWS Secret Access Key
 ANTHROPIC_MODEL=eu.anthropic.claude-sonnet-4-6  # Standard Bedrock-modell-ID
-AWS_REGION=eu-central-1           # Frankfurt (EU-databehandling)
+AWS_REGION=eu-central-1           # Reserve; valgt region i admin går foran (prod: eu-west-1)
 BEDROCK_MODELS=eu.anthropic.claude-sonnet-4-6,eu.anthropic.claude-opus-4-8  # Tilgjengelige modeller (kommaseparert)
 BEDROCK_REGIONS=eu-central-1,eu-west-1  # Tilgjengelige regioner (kommaseparert)
 
@@ -244,8 +246,12 @@ Prosjektet bruker Prisma 7 med den Rust-frie query-compileren og **mariadb-drive
 - **Modellforskjeller** ligger i `src/lib/modell-oppsett.ts`: Claude 5 avviser tvunget verktøybruk og tenker som
   standard. Sonnet 5.5 kjører notat/chat uten tenking (`between_tools`) og skjema med lav tenking. Claude 4 får
   uendret forespørsel. Sonnet 5.6 har ingen `eu.`-profil på Bedrock (sjekket 02.01.2027) og kan ikke brukes
-- **Sonnet 5.5 er ikke åpnet for AWS-kontoen** (403 «not available for this account», 02.01.2027). Prod blir på
-  Sonnet 4.6. Ikke legg 5.5 i `BEDROCK_MODELS` på serveren før AWS har gitt tilgang og målingen er kjørt
+- **Sonnet 5.5 er sperret på AWS-kontoen** (403 «not available for this account»): AWS har satt kvoten til 0
+  for de nyere Claude-modellene. For 5.5: «Cross-region model inference tokens per minute», L-94A31E46,
+  AWS-standard 6 mill., 0 i både eu-west-1 og eu-central-1 (02.01.2027). Modellavtalen for 5.5 er heller ikke
+  godtatt. Begge må på plass; det er ikke en IAM- eller kodefeil. AWS Support avslo 19.10.2026, og søknad til
+  AWS Sales er sendt 02.01.2027. Prod blir på Sonnet 4.6. Ikke legg 5.5 i `BEDROCK_MODELS` på serveren før et
+  ekte kall virker og målingen er kjørt
 - Kuttede svar merkes som ufullstendige i selve teksten; avslag og tomme svar blir feilmeldinger
 - Måling av svartid og kvalitet mellom modeller: `node scripts/modell-maaling.mjs` (viser plan; `--kjor` koster penger)
 - Konsekvens: systempromptene (staging-overrides) sendes til innloggede brukere og kan ses i
